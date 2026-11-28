@@ -97,3 +97,113 @@ function exigir_organizador(): void
         redirect_to('login_admin');
     }
 }
+
+/**
+ * Cadastra uma conta real no banco de dados (participante -> usuarios, organizador -> organizadores).
+ * Retorna ['ok' => bool, 'erro' => string, 'usuario' => ?array].
+ */
+function registrar_conta(PDO $pdo, string $tipo, array $dados): array
+{
+    $perfis = [
+        'participante' => [
+            'tabela'       => 'usuarios',
+            'col_nome'     => 'nome_user',
+            'col_email'    => 'email_user',
+            'col_senha'    => 'senha_user',
+            'col_telefone' => 'telefone_user',
+        ],
+        'organizador' => [
+            'tabela'       => 'organizadores',
+            'col_nome'     => 'nome_orga',
+            'col_email'    => 'email_orga',
+            'col_senha'    => 'senha_orga',
+            'col_telefone' => 'telefone_orga',
+        ],
+    ];
+
+    if (!isset($perfis[$tipo])) {
+        return ['ok' => false, 'erro' => 'Tipo de cadastro inválido.', 'usuario' => null];
+    }
+
+    $nome     = trim((string) ($dados['nome'] ?? ''));
+    $email    = trim((string) ($dados['email'] ?? ''));
+    $telefone = trim((string) ($dados['telefone'] ?? ''));
+    $senha    = (string) ($dados['senha'] ?? '');
+
+    if ($nome === '' || $email === '' || $telefone === '' || $senha === '') {
+        return ['ok' => false, 'erro' => 'Por favor, preencha todos os campos obrigatórios.', 'usuario' => null];
+    }
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return ['ok' => false, 'erro' => 'Por favor, informe um endereço de e-mail válido.', 'usuario' => null];
+    }
+
+    if (mb_strlen($nome, 'UTF-8') > 100) {
+        return ['ok' => false, 'erro' => 'O nome informado excede o limite de 100 caracteres.', 'usuario' => null];
+    }
+
+    if (mb_strlen($email, 'UTF-8') > 100) {
+        return ['ok' => false, 'erro' => 'O e-mail informado excede o limite de 100 caracteres.', 'usuario' => null];
+    }
+
+    if (mb_strlen($telefone, 'UTF-8') > 20) {
+        return ['ok' => false, 'erro' => 'O telefone informado excede o limite de 20 caracteres.', 'usuario' => null];
+    }
+
+    $cfg = $perfis[$tipo];
+
+    try {
+        $sqlVerifica = sprintf(
+            'SELECT 1 FROM %s WHERE %s = :email LIMIT 1',
+            $cfg['tabela'],
+            $cfg['col_email']
+        );
+        $stmtVerifica = $pdo->prepare($sqlVerifica);
+        $stmtVerifica->execute([':email' => $email]);
+        if ($stmtVerifica->fetchColumn() !== false) {
+            return ['ok' => false, 'erro' => 'Este e-mail já está cadastrado.', 'usuario' => null];
+        }
+
+        $senhaHash = password_hash($senha, PASSWORD_DEFAULT);
+
+        $sqlInsert = sprintf(
+            'INSERT INTO %s (%s, %s, %s, %s) VALUES (:nome, :email, :senha, :telefone)',
+            $cfg['tabela'],
+            $cfg['col_nome'],
+            $cfg['col_email'],
+            $cfg['col_senha'],
+            $cfg['col_telefone']
+        );
+        $stmtInsert = $pdo->prepare($sqlInsert);
+        $executou   = $stmtInsert->execute([
+            ':nome'     => $nome,
+            ':email'    => $email,
+            ':senha'    => $senhaHash,
+            ':telefone' => $telefone,
+        ]);
+
+        $novoId = (int) $pdo->lastInsertId();
+        if (!$executou || $stmtInsert->rowCount() !== 1 || $novoId <= 0) {
+            return ['ok' => false, 'erro' => 'Não foi possível concluir o cadastro. Tente novamente.', 'usuario' => null];
+        }
+
+        return [
+            'ok'      => true,
+            'erro'    => '',
+            'usuario' => [
+                'id'     => $novoId,
+                'nome'   => $nome,
+                'email'  => $email,
+                'tipo'   => $tipo,
+                'avatar' => 'img/imagem marina.png',
+            ],
+        ];
+    } catch (PDOException $e) {
+        error_log('Erro no cadastro EventCop: ' . $e->getMessage());
+        $driverCode = (int) ($e->errorInfo[1] ?? 0);
+        if ((string) $e->getCode() === '23000' || $driverCode === 1062) {
+            return ['ok' => false, 'erro' => 'Este e-mail já está cadastrado.', 'usuario' => null];
+        }
+        return ['ok' => false, 'erro' => 'Não foi possível concluir o cadastro no momento. Tente novamente.', 'usuario' => null];
+    }
+}

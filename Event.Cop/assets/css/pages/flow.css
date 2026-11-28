@@ -1221,7 +1221,9 @@ main {
     color: var(--bg-cream, #f4ebe1);
 }
 
-.junta_incriçao {
+.junta_incriao {
+    display: flex;
+    flex-direction: column;
     gap: 10px;
 }
 

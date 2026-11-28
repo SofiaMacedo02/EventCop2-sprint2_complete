@@ -10,15 +10,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $senha    = (string) ($_POST['senha'] ?? '');
 
     if ($nome !== '' && $email !== '' && $telefone !== '' && $senha !== '') {
-        if (cadastrar_mock('organizador', [
+        require_once ROOT_PATH . '/database/config.php';
+
+        $resultado = registrar_conta($pdo, 'organizador', [
             'nome'     => $nome,
             'email'    => $email,
             'telefone' => $telefone,
-        ])) {
+            'senha'    => $senha,
+        ]);
+
+        if ($resultado['ok']) {
+            session_regenerate_id(true);
+            $_SESSION['usuario'] = $resultado['usuario'];
             flash('ok', 'Conta de organizador criada com sucesso!');
             redirect_to('dashboard');
         } else {
-            $erro = 'Por favor, informe um endereço de e-mail válido.';
+            $erro = $resultado['erro'];
         }
     } else {
         $erro = 'Por favor, preencha todos os campos obrigatórios.';

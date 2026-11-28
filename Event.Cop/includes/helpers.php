@@ -8,17 +8,14 @@ const ROTAS = [
     // público
     'home'                => 'pages/public/home.php',
     'planos'              => 'pages/public/planos.php',
-    'recursos'            => 'pages/public/recursos.php',
     'sobre'               => 'pages/public/sobre.php',
-    'agenda'              => 'pages/public/agenda-consultores.php',
-    'termos'              => 'pages/public/termos.php',
-    'politicas'           => 'pages/public/politicas.php',
     // eventos
     'galeria'             => 'pages/events/galeria.php',
     'evento'              => 'pages/events/evento.php',
     'inscricao'           => 'pages/events/inscricao.php',
     'confirmacao'         => 'pages/events/confirmacao.php',
     // autenticação
+    'auth'                => 'pages/auth/auth.php',
     'login'               => 'pages/auth/login-participante.php',
     'login_admin'         => 'pages/auth/login-organizador.php',
     'cadastro'            => 'pages/auth/cadastro-participante.php',

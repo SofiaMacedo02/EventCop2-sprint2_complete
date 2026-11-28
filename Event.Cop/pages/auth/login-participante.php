@@ -1,23 +1,13 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
 
-$erro    = '';
-$sucesso = '';
+$erro          = '';
+$sucesso       = '';
+$emailAnterior = (string) ($_SESSION['__login_email'] ?? '');
+unset($_SESSION['__login_email']);
 
 if (isset($_GET['cadastro']) && $_GET['cadastro'] === 'sucesso') {
     $sucesso = 'Cadastro realizado com sucesso! Faça login para continuar.';
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim((string) ($_POST['email'] ?? ''));
-    $senha = (string) ($_POST['senha'] ?? '');
-
-    if (login_mock('participante', $email, $senha)) {
-        flash('ok', 'Login realizado com sucesso!');
-        redirect_to('home');
-    } else {
-        $erro = 'Por favor, preencha seu e-mail e senha para entrar.';
-    }
 }
 
 $flashes   = flash_consumir();
@@ -57,9 +47,10 @@ require ROOT_PATH . '/includes/layout/header.php';
                 <div class="alert alert-ok"><?= e($sucesso) ?></div>
             <?php endif; ?>
 
-            <form class="formulario_organizador" action="<?= route('login') ?>" method="POST">
+            <form class="formulario_organizador" action="<?= route('auth') ?>" method="POST">
+                <input type="hidden" name="tipo" value="participante">
                 <label for="email">Seu e-mail:</label>
-                <input type="email" id="email" name="email" value="<?= e($_POST['email'] ?? '') ?>" placeholder="seuemail@exemplo.com" required>
+                <input type="email" id="email" name="email" value="<?= e($emailAnterior) ?>" placeholder="seuemail@exemplo.com" required>
 
                 <label for="senha">Sua senha de acesso:</label>
                 <input type="password" id="senha" name="senha" placeholder="••••••••" required>

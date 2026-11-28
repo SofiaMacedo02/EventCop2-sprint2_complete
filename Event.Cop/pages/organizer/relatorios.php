@@ -1,10 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
+exigir_organizador();
 require_once ROOT_PATH . '/data/organizador.php';
-
-if (!eh_organizador()) {
-    login_mock('organizador', 'marina@eventcop.com.br', 'demo');
-}
 
 $relatorios = organizador_relatorios_por_evento();
 $eventoSlug = $_GET['evento'] ?? 'workshop-tecnologia-2026';

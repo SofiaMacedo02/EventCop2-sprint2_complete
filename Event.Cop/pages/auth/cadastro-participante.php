@@ -10,15 +10,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $senha    = (string) ($_POST['senha'] ?? '');
 
     if ($nome !== '' && $email !== '' && $telefone !== '' && $senha !== '') {
-        if (cadastrar_mock('participante', [
+        require_once ROOT_PATH . '/database/config.php';
+
+        $resultado = registrar_conta($pdo, 'participante', [
             'nome'     => $nome,
             'email'    => $email,
             'telefone' => $telefone,
-        ])) {
-            flash('ok', 'Conta criada com sucesso! Bem-vindo à EventCop.');
+            'senha'    => $senha,
+        ]);
+
+        if ($resultado['ok']) {
+            session_regenerate_id(true);
+            $_SESSION['usuario'] = $resultado['usuario'];
             redirect_to('home');
         } else {
-            $erro = 'Por favor, informe um endereço de e-mail válido.';
+            $erro = $resultado['erro'];
         }
     } else {
         $erro = 'Por favor, preencha todos os campos obrigatórios.';

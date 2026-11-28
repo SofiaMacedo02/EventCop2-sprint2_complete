@@ -18,6 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email           = trim((string) ($_POST['email'] ?? ''));
     $telefone        = trim((string) ($_POST['telefone'] ?? ''));
     $forma_pagamento = trim((string) ($_POST['forma_pagamento'] ?? 'pix'));
+    if (!in_array($forma_pagamento, ['pix', 'cartao', 'boleto'], true)) {
+        $forma_pagamento = 'pix';
+    }
     $id_evento_post  = (int) ($_POST['id_evento'] ?? $id_evento);
 
     if ($nome !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) && $telefone !== '') {

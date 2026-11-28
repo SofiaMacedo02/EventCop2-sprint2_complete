@@ -44,15 +44,3 @@ $__u = usuario_logado();
         </ul>
     </nav>
 </header>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var btn = document.querySelector('[data-menu-toggle]');
-    var menu = document.querySelector('[data-menu]');
-    if (!btn || !menu) return;
-    btn.addEventListener('click', function () {
-        var aberto = menu.classList.toggle('is-open');
-        btn.setAttribute('aria-expanded', aberto ? 'true' : 'false');
-    });
-});
-</script>

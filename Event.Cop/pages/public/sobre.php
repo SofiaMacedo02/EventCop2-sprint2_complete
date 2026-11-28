@@ -75,6 +75,4 @@ require ROOT_PATH . '/includes/layout/header.php';
         </div>
     </section>
 </main>
-    
-</main>
 <?php require ROOT_PATH . '/includes/layout/footer.php'; ?>

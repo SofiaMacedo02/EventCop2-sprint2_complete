@@ -1,11 +1,8 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
+exigir_organizador();
 require_once ROOT_PATH . '/data/eventos.php';
 require_once ROOT_PATH . '/data/organizador.php';
-
-if (!eh_organizador()) {
-    login_mock('organizador', 'marina@eventcop.com.br', 'demo');
-}
 
 $usuarioLogado = usuario_logado();
 $nomeUsuario   = $usuarioLogado['nome'] ?? 'Marina Oliveira';

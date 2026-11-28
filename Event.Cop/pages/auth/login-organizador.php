@@ -1,23 +1,13 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
 
-$erro    = '';
-$sucesso = '';
+$erro          = '';
+$sucesso       = '';
+$emailAnterior = (string) ($_SESSION['__login_email'] ?? '');
+unset($_SESSION['__login_email']);
 
 if (isset($_GET['cadastro']) && $_GET['cadastro'] === 'sucesso') {
     $sucesso = 'Organizador cadastrado com sucesso! Faça login para gerenciar seus eventos.';
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim((string) ($_POST['email'] ?? ''));
-    $senha = (string) ($_POST['senha'] ?? '');
-
-    if (login_mock('organizador', $email, $senha)) {
-        flash('ok', 'Bem-vinda ao painel do organizador, Marina Oliveira!');
-        redirect_to('dashboard');
-    } else {
-        $erro = 'Por favor, preencha o e-mail e a senha de organizador.';
-    }
 }
 
 $flashes   = flash_consumir();
@@ -57,9 +47,10 @@ require ROOT_PATH . '/includes/layout/header.php';
                 <div class="alert alert-ok"><?= e($sucesso) ?></div>
             <?php endif; ?>
 
-            <form class="formulario_organizador" action="<?= route('login_admin') ?>" method="POST">
+            <form class="formulario_organizador" action="<?= route('auth') ?>" method="POST">
+                <input type="hidden" name="tipo" value="organizador">
                 <label for="email">E-mail do organizador:</label>
-                <input type="email" id="email" name="email" value="<?= e($_POST['email'] ?? '') ?>" placeholder="marina@empresa.com.br" required>
+                <input type="email" id="email" name="email" value="<?= e($emailAnterior) ?>" placeholder="marina@empresa.com.br" required>
 
                 <label for="senha">Sua senha:</label>
                 <input type="password" id="senha" name="senha" placeholder="••••••••" required>

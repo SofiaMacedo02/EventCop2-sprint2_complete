@@ -84,6 +84,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (btnPix) btnPix.addEventListener('click', () => mostrarPagamento('pix'));
     if (btnCartao) btnCartao.addEventListener('click', () => mostrarPagamento('cartao'));
     if (btnBoleto) btnBoleto.addEventListener('click', () => mostrarPagamento('boleto'));
+    if (btnPix && document.getElementById('sec-pix')) {
+        mostrarPagamento('pix');
+    }
 
     // Configurar botões de copiar
     const btnCopiarPix = document.getElementById('copiar-pix');
@@ -102,19 +105,28 @@ function mostrarPagamento(opcao) {
     const secPix = document.getElementById('sec-pix');
     const secBoleto = document.getElementById('sec-boleto');
     const hiddenForma = document.getElementById('forma_pagamento_selecionada');
+    const btnPix = document.querySelector('#pix button');
+    const btnCartao = document.querySelector('#cartao button');
+    const btnBoleto = document.querySelector('#boleto button');
 
     if (secCartao) secCartao.hidden = true;
     if (secPix) secPix.hidden = true;
     if (secBoleto) secBoleto.hidden = true;
+    if (btnPix) btnPix.classList.remove('active');
+    if (btnCartao) btnCartao.classList.remove('active');
+    if (btnBoleto) btnBoleto.classList.remove('active');
 
     if (opcao === 'pix' && secPix) {
         secPix.hidden = false;
+        if (btnPix) btnPix.classList.add('active');
         if (hiddenForma) hiddenForma.value = 'pix';
     } else if (opcao === 'cartao' && secCartao) {
         secCartao.hidden = false;
+        if (btnCartao) btnCartao.classList.add('active');
         if (hiddenForma) hiddenForma.value = 'cartao';
     } else if (opcao === 'boleto' && secBoleto) {
         secBoleto.hidden = false;
+        if (btnBoleto) btnBoleto.classList.add('active');
         if (hiddenForma) hiddenForma.value = 'boleto';
     }
 }
