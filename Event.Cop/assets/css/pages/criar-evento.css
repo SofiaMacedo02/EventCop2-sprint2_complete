@@ -1,0 +1,406 @@
+/* ==========================================================================
+   Criar evento (organizador) - formulário em cards
+   Usa os tokens de base/variables.css e os componentes .btn, .card e .alert.
+   Prefixo ef- (evento form) para não conflitar com outras páginas.
+   ========================================================================== */
+
+.ef-page {
+    flex: 1;
+    padding: 32px 20px 64px;
+    background: var(--bg-cream);
+}
+
+.ef-container {
+    max-width: 820px;
+    margin: 0 auto;
+}
+
+/* Cabeçalho da página ------------------------------------------------ */
+.ef-head {
+    margin-bottom: 24px;
+}
+
+.ef-back {
+    display: inline-block;
+    margin-bottom: 10px;
+    color: var(--color-primary);
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.ef-back:hover {
+    text-decoration: underline;
+}
+
+.ef-title {
+    margin: 0 0 4px;
+    color: var(--color-primary);
+    font-size: clamp(1.7rem, 4vw, 2.2rem);
+    line-height: 1.15;
+}
+
+.ef-subtitle {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+}
+
+.ef-req {
+    color: var(--state-bad);
+    font-weight: 700;
+}
+
+.ef-alert ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+}
+
+/* Cards / seções ------------------------------------------------------ */
+.ef-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.ef-card {
+    padding: 26px 28px 28px;
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.ef-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.ef-card-head h2 {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: 1.1rem;
+}
+
+.ef-card-head p {
+    margin: 2px 0 0;
+    color: var(--text-muted);
+    font-size: 0.86rem;
+}
+
+.ef-step {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-pill);
+    background: var(--color-primary);
+    color: var(--color-light);
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+/* Campos --------------------------------------------------------------- */
+.ef-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ef-field label:not(.ef-option):not(.ef-drop),
+.ef-label {
+    color: var(--text-dark);
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.ef-field input[type="text"],
+.ef-field input[type="date"],
+.ef-field input[type="time"],
+.ef-field textarea {
+    width: 100%;
+    padding: 12px 14px;
+    background: var(--input-bg);
+    border: 1.5px solid var(--border-color);
+    border-radius: var(--radius-input);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+}
+
+.ef-field textarea {
+    resize: vertical;
+    min-height: 120px;
+}
+
+.ef-field input:hover,
+.ef-field textarea:hover {
+    border-color: rgba(125, 26, 26, 0.45);
+}
+
+.ef-field input:focus,
+.ef-field textarea:focus {
+    background: #fff;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(125, 26, 26, 0.14);
+}
+
+.ef-field.has-error input,
+.ef-field.has-error textarea {
+    border-color: var(--state-bad);
+    background: var(--state-bad-bg);
+}
+
+.ef-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ef-error {
+    color: var(--state-bad);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.ef-error:empty {
+    display: none;
+}
+
+.ef-count,
+.ef-hint {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+}
+
+.ef-count {
+    margin-left: auto;
+}
+
+.ef-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.ef-grid-city {
+    display: grid;
+    grid-template-columns: 1fr 110px;
+    gap: 16px;
+}
+
+/* Opções (radios em formato de botão) ------------------------------- */
+.ef-options {
+    display: grid;
+    gap: 10px;
+}
+
+.ef-options-2 { grid-template-columns: repeat(2, 1fr); }
+.ef-options-3 { grid-template-columns: repeat(3, 1fr); }
+.ef-options-4 { grid-template-columns: repeat(4, 1fr); }
+
+.ef-option {
+    position: relative;
+    cursor: pointer;
+}
+
+.ef-option input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.ef-option span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 10px 12px;
+    background: var(--input-bg);
+    border: 1.5px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-main);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-align: center;
+    transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.ef-option:hover span {
+    border-color: rgba(125, 26, 26, 0.45);
+}
+
+.ef-option input:checked + span {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-light);
+    box-shadow: 0 4px 12px rgba(125, 26, 26, 0.25);
+}
+
+.ef-option input:focus-visible + span {
+    outline: 3px solid rgba(238, 143, 102, 0.7);
+    outline-offset: 2px;
+}
+
+.ef-field.has-error .ef-option span {
+    border-color: var(--state-bad);
+}
+
+/* Área de arrastar e soltar -------------------------------------------- */
+.ef-drop {
+    position: relative;
+    display: block;
+    padding: 28px 20px;
+    background: var(--input-bg);
+    border: 2px dashed rgba(125, 26, 26, 0.45);
+    border-radius: var(--radius-lg);
+    color: var(--text-muted);
+    text-align: center;
+    cursor: pointer;
+    transition: background var(--transition-base), border-color var(--transition-base), transform var(--transition-base);
+}
+
+.ef-drop:hover,
+.ef-drop:focus-within {
+    background: #fff;
+    border-color: var(--color-primary);
+}
+
+.ef-drop.is-drag {
+    background: var(--color-peach);
+    border-color: var(--color-primary);
+    border-style: solid;
+    transform: scale(1.01);
+}
+
+.ef-field.has-error .ef-drop {
+    border-color: var(--state-bad);
+}
+
+.ef-drop-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.ef-drop-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.ef-drop-empty svg {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 4px;
+    color: var(--color-primary);
+}
+
+.ef-drop-empty strong {
+    color: var(--text-dark);
+    font-size: 1rem;
+}
+
+.ef-drop-empty span {
+    font-size: 0.88rem;
+}
+
+.ef-drop-filled {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    text-align: left;
+}
+
+.ef-drop-filled[hidden],
+.ef-drop-empty[hidden] {
+    display: none;
+}
+
+.ef-drop-filled img {
+    flex-shrink: 0;
+    width: 180px;
+    max-width: 45%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+}
+
+.ef-drop-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.ef-drop-info strong {
+    color: var(--text-dark);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ef-drop-remove {
+    align-self: flex-start;
+    margin-top: 6px;
+    padding: 6px 14px;
+    background: #fff;
+    border: 1px solid rgba(125, 26, 26, 0.35);
+    border-radius: var(--radius-pill);
+    color: var(--color-primary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ef-drop-remove:hover {
+    background: var(--color-light);
+    border-color: var(--color-primary);
+}
+
+/* Ações ---------------------------------------------------------------- */
+.ef-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+}
+
+.ef-submit {
+    min-width: 170px;
+    padding: 12px 28px;
+    font-size: 0.95rem;
+}
+
+.ef-submit:disabled {
+    opacity: 0.65;
+    cursor: wait;
+    transform: none;
+}
+
+/* Responsivo ------------------------------------------------------------ */
+@media (max-width: 700px) {
+    .ef-page { padding: 24px 14px 48px; }
+    .ef-card { padding: 20px 18px 22px; }
+    .ef-options-4 { grid-template-columns: repeat(2, 1fr); }
+    .ef-options-3 { grid-template-columns: 1fr; }
+    .ef-grid-2 { grid-template-columns: 1fr; }
+    .ef-drop-filled { flex-direction: column; text-align: center; }
+    .ef-drop-filled img { width: 100%; max-width: 100%; }
+    .ef-drop-remove { align-self: center; }
+    .ef-actions { flex-direction: column-reverse; align-items: stretch; }
+    .ef-actions .btn { width: 100%; }
+}

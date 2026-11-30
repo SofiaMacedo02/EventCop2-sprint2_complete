@@ -59,7 +59,7 @@ require ROOT_PATH . '/includes/layout/header.php';
                 </li>
                 </ul>
 
-                <a href="<?= route('cadastro') ?>" class="btn-plano">Contratar Plano</a>
+                <a href="<?= route('cadastro_admin') ?>" class="btn-plano">Contratar Plano</a>
             </div>
             </article>
 
@@ -101,7 +101,7 @@ require ROOT_PATH . '/includes/layout/header.php';
                 </li>
                 </ul>
 
-                <a href="<?= route('cadastro') ?>" class="btn-plano">Contratar Plano</a>
+                <a href="<?= route('cadastro_admin') ?>" class="btn-plano">Contratar Plano</a>
             </div>
             </article>
 
@@ -142,7 +142,7 @@ require ROOT_PATH . '/includes/layout/header.php';
                 </li>
                 </ul>
 
-                <a href="<?= route('cadastro') ?>" class="btn-plano">Contratar Plano</a>
+                <a href="<?= route('cadastro_admin') ?>" class="btn-plano">Contratar Plano</a>
             </div>
         </article>
     </div>

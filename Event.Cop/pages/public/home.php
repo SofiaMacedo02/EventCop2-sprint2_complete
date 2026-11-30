@@ -19,11 +19,11 @@ require ROOT_PATH . '/includes/layout/header.php';
                 <h1 class="hero-title"> Grandes eventos começam<br>com grandes conexões!</h1>
                 <p class="hero-subtitle"> Encontre eventos corporativos, faça sua inscrição e participe de experiências que impulsionam sua carreira.</p>
                 <div class="hero-actions flex items-center flex-wrap">
-                    <a href="#eventos" class="btn-hero btn-hero-primary">
+                    <a href="<?= route('galeria') ?>" class="btn-hero btn-hero-primary">
                     <span>Explorar eventos</span>
                     <span class="arrow">&gt;</span>
                     </a>
-                    <a href="#admin" class="btn-hero btn-hero-outline">
+                    <a href="<?= route('cadastro_admin') ?>" class="btn-hero btn-hero-outline">
                     <span>Sou um administrador</span>
                     <span class="arrow">&gt;</span>
                     </a>
@@ -44,7 +44,7 @@ require ROOT_PATH . '/includes/layout/header.php';
         <div class="container">
         <div class="eventos-header">
             <div class="eventos-top-bar">
-                <a href="#todos-eventos" class="ver-todos-link">Ver todos &gt;</a>
+                <a href="<?= route('galeria') ?>" class="ver-todos-link">Ver todos &gt;</a>
             </div>
             <h2>Toda grande jornada começa com uma oportunidade.</h2>
             <p>Descubra eventos que ampliam seus conhecimentos e aproximam você de novas ideias.</p>
@@ -264,12 +264,6 @@ require ROOT_PATH . '/includes/layout/header.php';
             <span class="depoimento-data">27 de março de 2025</span>
             </article>
 
-        </div>
-
-        <!-- Setas do Carrossel -->
-        <div class="carrossel-controls flex justify-center items-center">
-            <button type="button" class="carrossel-btn btn-prev" aria-label="Depoimento anterior">&lt;</button>
-            <button type="button" class="carrossel-btn btn-next" aria-label="Próximo depoimento">&gt;</button>
         </div>
         </div>
     </div>
