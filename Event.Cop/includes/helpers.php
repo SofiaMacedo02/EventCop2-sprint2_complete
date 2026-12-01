@@ -16,7 +16,7 @@ const ROTAS = [
     'confirmacao'         => 'pages/events/confirmacao.php',
     'favoritos_api'       => 'pages/events/favoritos-api.php',
     // participante
-    'perfil'              => 'pages/user/perfil.php',
+    'perfil'              => 'pages/participante/perfil.php',
     // autenticação
     'auth'                => 'pages/auth/auth.php',
     'login'               => 'pages/auth/login-participante.php',
@@ -25,10 +25,12 @@ const ROTAS = [
     'cadastro_admin'      => 'pages/auth/cadastro-organizador.php',
     'logout'              => 'pages/auth/logout.php',
     // painel do organizador
+    // painel do organizador
     'dashboard'           => 'pages/organizer/dashboard.php',
     'relatorios'          => 'pages/organizer/relatorios.php',
     'pagamentos'          => 'pages/organizer/pagamentos.php',
     'criar-evento'        => 'pages/organizer/criar-evento.php',
+    'editar-evento'       => 'pages/organizer/editar-evento.php',
     'certificados'        => 'pages/organizer/certificados.php',
 ];
 
