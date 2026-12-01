@@ -24,7 +24,7 @@ if ($__u && ($__u['tipo'] ?? '') === 'organizador') {
         <span></span><span></span><span></span>
     </button>
 
-    <nav class="menu" data-menu>
+   <nav class="menu" data-menu>
         <ul>
             <li><a href="<?= route('home') ?>" class="<?= $menuAtivo === 'home' ? 'is-active' : '' ?>">Home</a></li>
             <li><a href="<?= route('planos') ?>" class="<?= $menuAtivo === 'planos' || $menuAtivo === 'empresas' ? 'is-active' : '' ?>">Planos</a></li>
@@ -38,7 +38,7 @@ if ($__u && ($__u['tipo'] ?? '') === 'organizador') {
                 <?php if ($__u['tipo'] === 'organizador'): ?>
                     <li><a href="<?= route('dashboard') ?>" class="<?= $menuAtivo === 'admin' ? 'is-active' : '' ?>">Meu painel</a></li>
                 <?php else: ?>
-                    <li><a href="<?= route('home') ?>">Olá, <?= e(explode(' ', $__u['nome'])[0]) ?></a></li>
+                    <li><a href="<?= route('perfil') ?>" class="<?= $menuAtivo === 'perfil' ? 'is-active' : '' ?>">Olá, <?= e(explode(' ', $__u['nome'])[0]) ?></a></li>
                 <?php endif; ?>
                 <li><a href="<?= route('logout') ?>">Sair</a></li>
             <?php else: ?>

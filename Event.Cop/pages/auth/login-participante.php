@@ -15,6 +15,21 @@ $pageTitle = 'Login de Participante | EventCop';
 $pageCss   = ['pages/flow.css'];
 $menuAtivo = 'home';
 
+// Se veio de um evento (ex.: evento.php?id=3), volta direto para ele
+$eventoRetorno = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$eventoRetorno && !empty($_SESSION['redirect_after_login'])) {
+    $urlDestino = $_SESSION['redirect_after_login'];
+    unset($_SESSION['redirect_after_login']);
+    header('Location: ' . $urlDestino);
+    exit;
+}
+if ($eventoRetorno) {
+    unset($_SESSION['redirect_after_login']);
+    redirect_to('evento', ['id' => $eventoRetorno]);
+}
+
+redirect_to('galeria'); // ou rota padrão já existente no seu arquivo
+
 require ROOT_PATH . '/includes/layout/head.php';
 require ROOT_PATH . '/includes/layout/header.php';
 ?>

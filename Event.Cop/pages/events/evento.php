@@ -1,325 +1,377 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
-require_once ROOT_PATH . '/data/eventos.php';
+require_once ROOT_PATH . '/database/config.php';
 
-$id         = isset($_GET['id']) ? (int) $_GET['id'] : 1;
-$evento     = evento_por_id($id) ?? eventos_todos()[0];
-$categorias = eventos_categorias();
-$catRotulo  = mb_strtoupper($categorias[$evento['categoria']] ?? $evento['categoria'], 'UTF-8');
-$localTexto = evento_local($evento);
-$formatoTxt = match ($evento['formato']) {
-    'online'  => 'Online',
-    'hibrido' => 'Híbrido',
-    default   => 'Presencial',
-};
-$statusBadge = match ($evento['status'] ?? 'em-andamento') {
-    'em-andamento'    => ['classe' => 'badge-ok badge-dot', 'rotulo' => 'Em andamento'],
-    'em-breve'        => ['classe' => 'badge-warn',         'rotulo' => 'Em breve'],
-    'vagas-limitadas' => ['classe' => 'badge-bad',          'rotulo' => 'Vagas limitadas'],
-    'finalizado'      => ['classe' => 'badge-info',         'rotulo' => 'Finalizado'],
-    default           => ['classe' => 'badge-ok badge-dot', 'rotulo' => 'Em andamento'],
-};
-
-$programacao = [
-    ['hora' => '08h00 - 09h00', 'titulo' => 'Credenciamento e Coffee Break de Boas-vindas', 'desc' => ''],
-    ['hora' => '09h00 - 09h30', 'titulo' => 'Abertura Oficial', 'desc' => 'Boas-vindas e apresentação do evento'],
-    ['hora' => '09h30 - 10h30', 'titulo' => 'Inteligência Artificial: Tendências e Aplicações', 'desc' => 'Como a IA está transformando negócios e o futuro do trabalho.'],
-    ['hora' => '10h30 - 10h45', 'titulo' => 'Coffee Break', 'desc' => ''],
-    ['hora' => '10h45 - 12h00', 'titulo' => 'Segurança da Informação na Prática', 'desc' => 'Estratégias e ferramentas para proteger dados e sistemas.'],
-    ['hora' => '12h00 - 13h30', 'titulo' => 'Almoço', 'desc' => ''],
-    ['hora' => '13h30 - 14h30', 'titulo' => 'Cloud Computing e Infraestrutura Escalável', 'desc' => 'Como escalar soluções com segurança e eficiência na nuvem.'],
-    ['hora' => '14h30 - 15h30', 'titulo' => 'Cases de Sucesso: Empresas Inovadoras', 'desc' => 'Histórias reais de transformação digital.'],
-    ['hora' => '15h30 - 15h45', 'titulo' => 'Coffee Break', 'desc' => ''],
-    ['hora' => '15h45 - 17h00', 'titulo' => 'Painel de Discussão', 'desc' => 'O futuro da tecnologia e os desafios do mercado.'],
-    ['hora' => '17h00 - 18h00', 'titulo' => 'Networking & Encerramento', 'desc' => 'Conexões, trocas e encerramento do evento.'],
+const EV_CATEGORIAS = [
+    '1' => 'Tecnologia',
+    '2' => 'Negócios',
+    '3' => 'Marketing',
+    '4' => 'Liderança',
 ];
 
-$palestrantes = [
-    ['nome' => 'Lucas Moreira',   'cargo' => 'Especialista em Inteligência Artificial', 'foto' => 'img/imagem lucas.png'],
-    ['nome' => 'Juliana Mendes',  'cargo' => 'Gerente de Segurança da Informação',      'foto' => 'img/imagem juliana.png'],
-    ['nome' => 'Rafael Costa',    'cargo' => 'Arquiteto de Cloud Solutions',             'foto' => 'img/imagem rafael.png'],
-    ['nome' => 'Camila Ferreira', 'cargo' => 'CTO na TechSolutions',                     'foto' => 'img/imagem isabela.png'],
-    ['nome' => 'Bruno Almeida',   'cargo' => 'Consultor de Transformação Digital',       'foto' => 'img/imagem pedro.png'],
+const EV_TIPOS = [
+    '1' => 'Evento Público',
+    '2' => 'Evento Corporativo',
 ];
 
-$faqs = [
-    ['q' => 'O evento emite certificado?',      'a' => 'Sim! Todos os participantes com presença confirmada recebem certificado digital de 10 horas emitido diretamente pela plataforma EventCop.'],
-    ['q' => 'As vagas são limitadas?',          'a' => 'Sim, as vagas presenciais são limitadas à capacidade do auditório para garantir conforto e networking de qualidade.'],
-    ['q' => 'Posso transferir minha inscrição?', 'a' => 'Sim, a titularidade do ingresso pode ser transferida gratuitamente até 48 horas antes do início do evento.'],
-    ['q' => 'Haverá estacionamento no local?',  'a' => 'Sim, o Centro de Convenções possui estacionamento conveniado no local com vagas cobertas e segurança 24h.'],
+const EV_FORMATOS = [
+    'presencial' => 'Presencial',
+    'online'     => 'Online',
+    'hibrido'    => 'Híbrido',
 ];
 
-$pageTitle = $evento['titulo'] . ' | EventCop';
+$eventoId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$evento   = null;
+
+if ($eventoId) {
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT e.id_event, e.nome_event, e.descricao, e.cidade, e.estado,
+                    e.tipo, e.categoria, e.formato, e.id_orga, e.data_event, e.hora_event, e.imagem,
+                    o.nome_orga, o.email_orga
+             FROM eventos e
+             INNER JOIN organizadores o ON o.id_orga = e.id_orga
+             WHERE e.id_event = :id
+             LIMIT 1'
+        );
+        $stmt->execute([':id' => $eventoId]);
+        $evento = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (PDOException $e) {
+        error_log('Erro ao carregar evento #' . $eventoId . ': ' . $e->getMessage());
+    }
+}
+
+if (!$evento) {
+    http_response_code(404);
+    $pageTitle = 'Evento não encontrado | EventCop';
+    $pageCss   = ['pages/evento.css'];
+    $menuAtivo = 'galeria';
+    require ROOT_PATH . '/includes/layout/head.php';
+    require ROOT_PATH . '/includes/layout/header.php';
+    ?>
+    <main class="evd-page">
+        <div class="evd-container">
+            <section class="evd-not-found card">
+                <h1>Evento não encontrado</h1>
+                <p>O evento solicitado não existe, foi removido ou o endereço informado é inválido.</p>
+                <a href="<?= route('galeria') ?>" class="btn btn-solid">Voltar para a galeria</a>
+            </section>
+        </div>
+    </main>
+    <?php
+    require ROOT_PATH . '/includes/layout/footer.php';
+    exit;
+}
+
+if (empty($_SESSION['csrf_inscricao'])) {
+    $_SESSION['csrf_inscricao'] = bin2hex(random_bytes(32));
+}
+
+$usuario        = usuario_logado();
+$ehParticipante = $usuario && (($usuario['tipo'] ?? '') === 'participante');
+$ehOrganizador  = $usuario && (($usuario['tipo'] ?? '') === 'organizador');
+$userId         = $ehParticipante ? (int) ($usuario['id'] ?? 0) : 0;
+
+// Verifica status e data da inscrição do participante logado
+$inscricaoAtual = null;
+if ($ehParticipante && $userId > 0) {
+    try {
+        $stmtIns = $pdo->prepare(
+            'SELECT id_cliente_evento, status_inscricao, data_inscricao
+             FROM clientes_eventos
+             WHERE id_user = :user AND id_event = :event
+             LIMIT 1'
+        );
+        $stmtIns->execute([':user' => $userId, ':event' => $eventoId]);
+        $inscricaoAtual = $stmtIns->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (PDOException $e) {
+        error_log('Erro ao consultar inscrição: ' . $e->getMessage());
+    }
+}
+
+// Processamento do POST (Inscrever-se ou Cancelar inscrição)
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    $acao   = (string) ($_POST['acao'] ?? 'inscrever');
+    $csrfOk = hash_equals((string) $_SESSION['csrf_inscricao'], (string) ($_POST['csrf'] ?? ''));
+
+    if (!$csrfOk) {
+        flash('erro', 'Não foi possível validar sua solicitação. Tente novamente.');
+        redirect_to('evento', ['id' => $eventoId]);
+    }
+
+    // Não está logado -> guarda destino e envia para login de participante
+    if (!$usuario) {
+        $_SESSION['redirect_after_login'] = route('evento', ['id' => $eventoId]);
+        flash('erro', 'Faça login ou crie sua conta de participante para concluir sua inscrição.');
+        redirect_to('login', ['redirect' => 'evento', 'id' => $eventoId]);
+    }
+
+    // Organizador não pode se inscrever como participante
+    if (!$ehParticipante || $userId <= 0) {
+        flash('erro', 'Contas de organizador não podem realizar inscrições de participante.');
+        redirect_to('evento', ['id' => $eventoId]);
+    }
+
+    try {
+        if ($acao === 'cancelar') {
+            if ($inscricaoAtual && $inscricaoAtual['status_inscricao'] === 'confirmada') {
+                $stmtUpd = $pdo->prepare(
+                    "UPDATE clientes_eventos
+                     SET status_inscricao = 'cancelada'
+                     WHERE id_cliente_evento = :id AND id_user = :user"
+                );
+                $stmtUpd->execute([
+                    ':id'   => (int) $inscricaoAtual['id_cliente_evento'],
+                    ':user' => $userId,
+                ]);
+                flash('ok', 'Sua inscrição neste evento foi cancelada.');
+            }
+        } else {
+            if ($inscricaoAtual) {
+                if ($inscricaoAtual['status_inscricao'] === 'confirmada') {
+                    flash('ok', 'Você já está inscrito neste evento.');
+                } else {
+                    $stmtReativar = $pdo->prepare(
+                        "UPDATE clientes_eventos
+                         SET status_inscricao = 'confirmada', data_inscricao = NOW()
+                         WHERE id_cliente_evento = :id AND id_user = :user"
+                    );
+                    $stmtReativar->execute([
+                        ':id'   => (int) $inscricaoAtual['id_cliente_evento'],
+                        ':user' => $userId,
+                    ]);
+                    flash('ok', 'Inscrição reativada e confirmada com sucesso!');
+                }
+            } else {
+                $stmtInsert = $pdo->prepare(
+                    "INSERT INTO clientes_eventos (id_user, id_event, status_inscricao)
+                     VALUES (:user, :event, 'confirmada')"
+                );
+                $stmtInsert->execute([
+                    ':user'  => $userId,
+                    ':event' => $eventoId,
+                ]);
+                flash('ok', 'Inscrição confirmada! Sua vaga está garantida.');
+            }
+        }
+        $_SESSION['csrf_inscricao'] = bin2hex(random_bytes(32));
+    } catch (PDOException $e) {
+        error_log('Erro ao processar inscrição EventCop: ' . $e->getMessage());
+        flash('erro', 'Não foi possível processar sua inscrição no momento. Tente novamente.');
+    }
+
+    redirect_to('evento', ['id' => $eventoId]);
+}
+
+// Total de inscritos confirmados neste evento
+$totalConfirmados = 0;
+try {
+    $stmtTotal = $pdo->prepare(
+        "SELECT COUNT(*) FROM clientes_eventos WHERE id_event = :event AND status_inscricao = 'confirmada'"
+    );
+    $stmtTotal->execute([':event' => $eventoId]);
+    $totalConfirmados = (int) $stmtTotal->fetchColumn();
+} catch (PDOException $e) {
+    error_log('Erro ao contar inscritos: ' . $e->getMessage());
+}
+
+$catNome    = EV_CATEGORIAS[(string) ($evento['categoria'] ?? '')] ?? 'Evento';
+$tipoNome   = EV_TIPOS[(string) ($evento['tipo'] ?? '')] ?? 'Evento';
+$fmtCod     = (string) ($evento['formato'] ?? 'presencial');
+$fmtNome    = EV_FORMATOS[$fmtCod] ?? ucfirst($fmtCod);
+$horaF      = substr((string) $evento['hora_event'], 0, 5);
+$dataF      = data_extenso((string) $evento['data_event']);
+$localTxt   = $fmtCod === 'online'
+    ? 'Transmissão Online'
+    : trim(($evento['cidade'] ?? '') . (!empty($evento['estado']) ? ' - ' . $evento['estado'] : ''));
+$localTxt   = $localTxt !== '' ? $localTxt : 'Local a definir';
+$capaUrl    = !empty($evento['imagem']) ? asset($evento['imagem']) : '';
+$jaInscrito = $inscricaoAtual && $inscricaoAtual['status_inscricao'] === 'confirmada';
+
+$pageTitle = e($evento['nome_event']) . ' | EventCop';
 $pageCss   = ['pages/evento.css'];
-$menuAtivo = 'home';
+$menuAtivo = 'galeria';
 
 require ROOT_PATH . '/includes/layout/head.php';
 require ROOT_PATH . '/includes/layout/header.php';
 ?>
-<main class="evw-page">
-    <div class="evw-sheet" data-reveal>
 
-        <!-- TOPO / BREADCRUMB -->
-        <div class="evw-topbar">
-            <nav class="evw-breadcrumb" aria-label="Navegação estrutural">
-                <a href="<?= route('galeria') ?>" class="evw-back">← Voltar</a>
-                <span class="evw-sep">›</span>
-                <a href="<?= route('galeria') ?>">Todos os eventos</a>
-                <span class="evw-sep">›</span>
-                <span class="evw-current"><?= e($evento['titulo']) ?></span>
-            </nav>
-            <a href="<?= route('relatorios') ?>" class="evw-top-metricas">Relatórios e métricas</a>
-        </div>
+<main class="evd-page">
+    <div class="evd-container">
 
-        <!-- HERO DO EVENTO -->
-        <section class="evw-hero">
-            <div class="evw-hero-media">
-                <img src="<?= asset($evento['imagem']) ?>" alt="<?= e($evento['titulo']) ?>">
-                <span class="badge <?= e($statusBadge['classe']) ?> evw-hero-status"><?= e($statusBadge['rotulo']) ?></span>
+        <nav class="evd-breadcrumb" aria-label="Navegação">
+            <a href="<?= route('galeria') ?>">&larr; Voltar para a galeria de eventos</a>
+        </nav>
+
+        <?php foreach (flash_consumir() as $msg): ?>
+            <div class="alert <?= $msg['tipo'] === 'ok' ? 'alert-ok' : 'alert-erro' ?> evd-alert" role="alert">
+                <?= e($msg['msg']) ?>
             </div>
+        <?php endforeach; ?>
 
-            <div class="evw-hero-info">
-                <span class="evw-cat-tag"><?= e($catRotulo) ?></span>
-                <h1 class="evw-title"><?= e($evento['titulo']) ?></h1>
-                <p class="evw-desc"><?= e($evento['descricao']) ?></p>
-
-                <ul class="evw-meta-list">
-                    <li>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 2v4M8 2v4M3 10h18" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                        <span><?= e(data_extenso($evento['data'])) ?></span>
-                    </li>
-                    <li>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                        <span><?= e(str_replace(':', 'h', $evento['hora_inicio'])) ?> - <?= e(str_replace(':', 'h', $evento['hora_fim'])) ?></span>
-                    </li>
-                    <li>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                        <span><?= e($localTexto) ?></span>
-                    </li>
-                    <li>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                        <span><?= e($formatoTxt) ?></span>
-                    </li>
-                    <li>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                        <span><?= (int) ($evento['confirmados'] ?: 120) ?> participantes confirmados</span>
-                    </li>
-                </ul>
-
-                <div class="evw-hero-actions">
-                    <a href="<?= route('inscricao', ['id_evento' => $evento['id']]) ?>" class="btn btn-solid evw-btn-participar">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm10-3v6m3-3h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                        Quero participar
-                    </a>
-                    <button type="button" class="btn btn-outline evw-btn-share" data-toast="Link do evento copiado para a área de transferência!" data-toast-type="ok">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                        Compartilhar
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- ABAS DE NAVEGAÇÃO INTERNA -->
-        <div class="tabs evw-tabs" role="tablist" data-tabs>
-            <button type="button" role="tab" class="is-active" aria-selected="true" data-tab="sec-sobre">Sobre o evento</button>
-            <button type="button" role="tab" aria-selected="false" data-tab="sec-programacao">Programação</button>
-            <button type="button" role="tab" aria-selected="false" data-tab="sec-palestrantes">Palestrantes</button>
-            <button type="button" role="tab" aria-selected="false" data-tab="sec-local">Local</button>
-            <button type="button" role="tab" aria-selected="false" data-tab="sec-faq">Perguntas frequentes</button>
-        </div>
-
-        <!-- SEÇÃO SOBRE + INFORMAÇÕES IMPORTANTES -->
-        <section id="sec-sobre" class="evw-about-grid" data-reveal>
-            <div class="evw-card evw-about-card">
-                <p class="evw-about-lead">
-                    O <?= e($evento['titulo']) ?> reúne profissionais, estudantes e entusiastas para um dia de imersão em tendências, inovações e práticas que estão transformando o mercado.
-                </p>
-
-                <h2 class="evw-subtitle">Você vai aprender sobre:</h2>
-                <ul class="evw-learn-list">
-                    <li><span class="evw-check">✓</span> Inteligência Artificial e o futuro do trabalho</li>
-                    <li><span class="evw-check">✓</span> Segurança da informação e proteção de dados</li>
-                    <li><span class="evw-check">✓</span> Cloud Computing e infraestrutura escalável</li>
-                    <li><span class="evw-check">✓</span> Cases reais de empresas inovadoras</li>
-                    <li><span class="evw-check">✓</span> Networking com profissionais do setor</li>
-                </ul>
-            </div>
-
-            <div class="evw-side-stack">
-                <div class="evw-card evw-info-card">
-                    <h2 class="evw-subtitle">Informações importantes</h2>
-                    <dl class="evw-info-dl">
-                        <div>
-                            <dt>📅 Inscrições até</dt>
-                            <dd>05 de setembro de 2026</dd>
-                        </div>
-                        <div>
-                            <dt>Certificado</dt>
-                            <dd>Sim, incluso</dd>
-                        </div>
-                        <div>
-                            <dt>Alimentação</dt>
-                            <dd>Coffee break + Almoço</dd>
-                        </div>
-                        <div>
-                            <dt>Material de apoio</dt>
-                            <dd>Digital</dd>
-                        </div>
-                        <div>
-                            <dt>Público-alvo</dt>
-                            <dd>Profissionais e estudantes</dd>
-                        </div>
-                    </dl>
-                </div>
-
-                <div class="evw-card evw-org-card">
-                    <h2 class="evw-subtitle">Organizador</h2>
-                    <div class="evw-org-row">
-                        <div class="evw-org-avatar" aria-hidden="true">
-                            <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z" fill="currentColor"/></svg>
-                        </div>
-                        <div class="evw-org-text">
-                            <strong>EventCop</strong>
-                            <span>Eventos Corporativos</span>
-                        </div>
-                        <a href="<?= route('empresas') ?>" class="evw-btn-perfil">Ver perfil</a>
+        <!-- Capa e Cabeçalho Principal -->
+        <section class="evd-hero card">
+            <div class="evd-cover">
+                <?php if ($capaUrl !== ''): ?>
+                    <img src="<?= e($capaUrl) ?>" alt="Capa de <?= e($evento['nome_event']) ?>">
+                <?php else: ?>
+                    <div class="evd-cover-fallback" aria-hidden="true">
+                        <span><?= e(mb_strtoupper(mb_substr($evento['nome_event'], 0, 2, 'UTF-8'), 'UTF-8')) ?></span>
                     </div>
+                <?php endif; ?>
+            </div>
+
+            <div class="evd-hero-body">
+                <div class="evd-badges">
+                    <span class="evd-badge evd-badge-cat"><?= e($catNome) ?></span>
+                    <span class="evd-badge evd-badge-fmt"><?= e($fmtNome) ?></span>
+                    <span class="evd-badge evd-badge-tipo"><?= e($tipoNome) ?></span>
                 </div>
+
+                <h1 class="evd-title"><?= e($evento['nome_event']) ?></h1>
+
+                <p class="evd-organizer">
+                    Organizado por <strong><?= e($evento['nome_orga']) ?></strong>
+                </p>
             </div>
         </section>
 
-        <!-- PROGRAMAÇÃO DO EVENTO -->
-        <section id="sec-programacao" class="evw-card evw-block" data-reveal>
-            <div class="evw-section-head">
-                <span class="evw-section-icon" aria-hidden="true">🗓️</span>
-                <h2>Programação do evento</h2>
-            </div>
+        <!-- Grade de Conteúdo -->
+        <div class="evd-layout">
 
-            <ol class="evw-timeline">
-                <?php foreach ($programacao as $item): ?>
-                    <li class="evw-tl-row">
-                        <div class="evw-tl-time">
-                            <span class="evw-tl-clock" aria-hidden="true">🕒</span>
-                            <strong><?= e($item['hora']) ?></strong>
+            <div class="evd-main-col">
+                <section class="card evd-section">
+                    <h2>Sobre o evento</h2>
+                    <?php if (!empty(trim((string) $evento['descricao']))): ?>
+                        <div class="evd-description">
+                            <?= nl2br(e((string) $evento['descricao'])) ?>
                         </div>
-                        <span class="evw-tl-dot" aria-hidden="true"></span>
-                        <div class="evw-tl-content">
-                            <strong><?= e($item['titulo']) ?></strong>
-                            <?php if ($item['desc'] !== ''): ?>
-                                <p><?= e($item['desc']) ?></p>
+                    <?php else: ?>
+                        <p class="evd-muted">O organizador ainda não adicionou uma descrição detalhada para este evento.</p>
+                    <?php endif; ?>
+                </section>
+
+                <section class="card evd-section">
+                    <h2>Organização</h2>
+                    <div class="evd-org-box">
+                        <div class="evd-org-avatar" aria-hidden="true">
+                            <?= e(mb_strtoupper(mb_substr($evento['nome_orga'], 0, 1, 'UTF-8'), 'UTF-8')) ?>
+                        </div>
+                        <div>
+                            <strong><?= e($evento['nome_orga']) ?></strong>
+                            <?php if (!empty($evento['email_orga'])): ?>
+                                <p class="evd-muted"><?= e($evento['email_orga']) ?></p>
                             <?php endif; ?>
                         </div>
-                    </li>
-                <?php endforeach; ?>
-            </ol>
-        </section>
-
-        <!-- PALESTRANTES CONFIRMADOS -->
-        <section id="sec-palestrantes" class="evw-block" data-reveal>
-            <div class="evw-speakers-header">
-                <div class="evw-section-head">
-                    <span class="evw-section-icon" aria-hidden="true">👥</span>
-                    <h2>Palestrantes confirmados</h2>
-                </div>
-                <div class="evw-speakers-nav">
-                    <button type="button" class="evw-circle-btn" aria-label="Palestrante anterior" data-spk-prev>←</button>
-                    <button type="button" class="evw-circle-btn" aria-label="Próximo palestrante" data-spk-next>→</button>
-                </div>
+                    </div>
+                </section>
             </div>
 
-            <div class="evw-speakers-grid" id="evwSpeakersTrack">
-                <?php foreach ($palestrantes as $p): ?>
-                    <article class="evw-speaker-card card-hover">
-                        <img src="<?= asset($p['foto']) ?>" alt="<?= e($p['nome']) ?>" class="evw-speaker-photo">
-                        <h3><?= e($p['nome']) ?></h3>
-                        <p><?= e($p['cargo']) ?></p>
-                        <button type="button" class="evw-linkedin-btn" aria-label="LinkedIn de <?= e($p['nome']) ?>" data-toast="Abrindo perfil profissional de <?= e($p['nome']) ?>">in</button>
-                    </article>
-                <?php endforeach; ?>
-            </div>
-        </section>
+            <aside class="evd-side-col">
+                <div class="card evd-cta-card">
+                    <h2>Informações e Inscrição</h2>
 
-        <!-- LOCAL DO EVENTO + PERGUNTAS FREQUENTES -->
-        <section id="sec-local" class="evw-bottom-grid" data-reveal>
-            <div class="evw-card evw-local-card">
-                <div class="evw-section-head">
-                    <span class="evw-section-icon" aria-hidden="true">📍</span>
-                    <h2>Local do evento</h2>
-                </div>
-                <div class="evw-address">
-                    <strong>Centro de Convenções de <?= e($evento['cidade']) ?></strong>
-                    <p>Av. Eng. Francisco José Longo, 777<br><?= e($localTexto) ?>, 12245-000</p>
-                </div>
+                    <ul class="evd-info-list">
+                        <li>
+                            <span class="evd-info-label">Data</span>
+                            <strong><?= e($dataF) ?></strong>
+                        </li>
+                        <li>
+                            <span class="evd-info-label">Horário</span>
+                            <strong><?= e($horaF) ?></strong>
+                        </li>
+                        <li>
+                            <span class="evd-info-label">Local / Modalidade</span>
+                            <strong><?= e($localTxt) ?> (<?= e($fmtNome) ?>)</strong>
+                        </li>
+                        <li>
+                            <span class="evd-info-label">Participantes confirmados</span>
+                            <strong><?= $totalConfirmados ?> <?= $totalConfirmados === 1 ? 'inscrito' : 'inscritos' ?></strong>
+                        </li>
+                    </ul>
 
-                <div class="evw-map-box" role="img" aria-label="Mapa da localização do evento">
-                    <svg viewBox="0 0 500 180" class="evw-map-svg" aria-hidden="true">
-                        <rect width="500" height="180" fill="#eef2ea"/>
-                        <path d="M0 40 L500 120 M80 0 L180 180 M310 0 L240 180 M0 135 L500 65" stroke="#d5ddd0" stroke-width="10" fill="none"/>
-                        <path d="M0 95 Q220 75 500 25" stroke="#bcc9e6" stroke-width="14" fill="none"/>
-                        <path d="M130 0 L340 180" stroke="#f7d88c" stroke-width="8" fill="none"/>
-                        <circle cx="250" cy="92" r="24" fill="rgba(125,26,26,0.16)"/>
-                        <path d="M250 56c-11 0-20 9-20 20 0 15 20 34 20 34s20-19 20-34c0-11-9-20-20-20z" fill="#7d1a1a"/>
-                        <circle cx="250" cy="76" r="7" fill="#fff8f2"/>
-                    </svg>
-                </div>
-
-                <a href="https://maps.google.com/?q=<?= rawurlencode('Centro de Convenções ' . $localTexto) ?>" target="_blank" rel="noopener" class="evw-map-btn">
-                    Ver no Google Maps <span>↗</span>
-                </a>
-            </div>
-
-            <div id="sec-faq" class="evw-card evw-faq-card">
-                <div class="evw-section-head">
-                    <span class="evw-section-icon" aria-hidden="true">💬</span>
-                    <h2>Perguntas frequentes</h2>
-                </div>
-
-                <div class="evw-faq-list">
-                    <?php foreach ($faqs as $idx => $f): ?>
-                        <div class="accordion-item<?= $idx === 0 ? ' is-open' : '' ?>" data-accordion>
-                            <button type="button" class="accordion-trigger" aria-expanded="<?= $idx === 0 ? 'true' : 'false' ?>">
-                                <span><?= e($f['q']) ?></span>
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                            </button>
-                            <div class="accordion-panel" style="<?= $idx === 0 ? 'max-height: 160px;' : '' ?>">
-                                <div><?= e($f['a']) ?></div>
+                    <div class="evd-cta-box">
+                        <?php if ($ehOrganizador): ?>
+                            <div class="evd-notice">
+                                Você está conectado como <strong>organizador</strong>. Para se inscrever em eventos, entre com uma conta de participante.
                             </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        </section>
 
-        <!-- BANNER FINAL DE GARANTIA DE VAGA -->
-        <section class="evw-cta-banner" data-reveal>
-            <div class="evw-cta-left">
-                <div class="evw-cta-mail-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </div>
-                <div>
-                    <h2>Garanta sua vaga no <?= e($evento['titulo']) ?></h2>
-                    <p>Inscreva-se agora e não perca essa oportunidade!</p>
-                </div>
-            </div>
+                        <?php elseif ($jaInscrito): ?>
+                            <?php
+                            $dataInsFormatada = !empty($inscricaoAtual['data_inscricao'])
+                                ? date('d/m/Y \à\s H:i', strtotime((string) $inscricaoAtual['data_inscricao']))
+                                : date('d/m/Y \à\s H:i');
+                            ?>
+                            <div class="evd-confirmed-box">
+                                <strong>Inscrição confirmada!</strong>
+                                <p>Sua participação no evento foi registrada com sucesso. Confira os detalhes abaixo:</p>
 
-            <form class="evw-cta-form" action="<?= route('inscricao') ?>" method="GET">
-                <input type="hidden" name="id_evento" value="<?= (int) $evento['id'] ?>">
-                <input type="email" name="email" placeholder="Seu melhor e-mail" aria-label="Seu melhor e-mail" required>
-                <button type="submit">Quero participar</button>
-            </form>
-        </section>
+                                <dl class="evd-receipt">
+                                    <div>
+                                        <dt>Participante</dt>
+                                        <dd><?= e((string) ($usuario['nome'] ?? '')) ?></dd>
+                                    </div>
+                                    <div>
+                                        <dt>Evento</dt>
+                                        <dd><?= e($evento['nome_event']) ?></dd>
+                                    </div>
+                                    <div>
+                                        <dt>Data e horário</dt>
+                                        <dd><?= e($dataF) ?> às <?= e($horaF) ?></dd>
+                                    </div>
+                                    <div>
+                                        <dt>Local / Formato</dt>
+                                        <dd><?= e($localTxt) ?> (<?= e($fmtNome) ?>)</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Inscrito em</dt>
+                                        <dd><?= e($dataInsFormatada) ?></dd>
+                                    </div>
+                                    <div>
+                                        <dt>Status</dt>
+                                        <dd>Confirmada</dd>
+                                    </div>
+                                </dl>
+                            </div>
 
+                            <a href="<?= route('perfil', [], 'minhas-inscricoes') ?>" class="btn btn-solid evd-btn-full evd-btn-primary">
+                                Ver em Minhas inscrições
+                            </a>
+
+                            <form method="POST" action="<?= route('evento', ['id' => $eventoId]) ?>" class="evd-cancel-form" style="margin-top: 10px;">
+                                <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf_inscricao']) ?>">
+                                <input type="hidden" name="acao" value="cancelar">
+                                <button type="submit" class="btn btn-outline evd-btn-full">Cancelar inscrição</button>
+                            </form>
+
+                        <?php else: ?>
+                            <?php if ($ehParticipante): ?>
+                                <div class="evd-welcome-user">
+                                    <strong>Olá, <?= e(explode(' ', (string) ($usuario['nome'] ?? 'Participante'))[0]) ?>!</strong>
+                                    <p>Você está prestes a confirmar sua participação neste evento.</p>
+                                </div>
+                            <?php endif; ?>
+
+                            <form method="POST" action="<?= route('evento')>">
+                                <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf_inscricao']) ?>">
+                                <input type="hidden" name="acao" value="inscrever">
+                                <button type="submit" class="btn btn-solid evd-btn-full evd-btn-primary">
+                                    Inscrever-se
+                                </button>
+                            </form>
+
+                            <?php if (!$usuario): ?>
+                                <p class="evd-login-hint">
+                                    Você será direcionado para entrar ou criar sua conta de participante antes de confirmar.
+                                </p>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </aside>
+
+        </div>
     </div>
 </main>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const track = document.getElementById('evwSpeakersTrack');
-    const prev = document.querySelector('[data-spk-prev]');
-    const next = document.querySelector('[data-spk-next]');
-    if (track && prev && next) {
-        prev.addEventListener('click', () => track.scrollBy({ left: -240, behavior: 'smooth' }));
-        next.addEventListener('click', () => track.scrollBy({ left: 240, behavior: 'smooth' }));
-    }
-});
-</script>
+
 <?php require ROOT_PATH . '/includes/layout/footer.php'; ?>

@@ -14,6 +14,9 @@ const ROTAS = [
     'evento'              => 'pages/events/evento.php',
     'inscricao'           => 'pages/events/inscricao.php',
     'confirmacao'         => 'pages/events/confirmacao.php',
+    'favoritos_api'       => 'pages/events/favoritos-api.php',
+    // participante
+    'perfil'              => 'pages/user/perfil.php',
     // autenticação
     'auth'                => 'pages/auth/auth.php',
     'login'               => 'pages/auth/login-participante.php',
