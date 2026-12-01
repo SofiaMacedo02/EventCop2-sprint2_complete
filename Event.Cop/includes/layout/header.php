@@ -5,6 +5,15 @@
  */
 $menuAtivo = $menuAtivo ?? '';
 $__u = usuario_logado();
+
+// Define para onde o botão "Divulgar meu evento" leva:
+if ($__u && ($__u['tipo'] ?? '') === 'organizador') {
+    $rotaDivulgar = route('criar-evento'); // Já é organizador logado -> cria evento direto
+} elseif ($__u) {
+    $rotaDivulgar = route('cadastro_admin'); // Logado como participante -> vira organizador (ou troque para outra rota)
+} else {
+    $rotaDivulgar = route('login_admin'); // Não logado -> vai para o login de organizador (ou 'login' / 'cadastro_admin')
+}
 ?>
 <header class="header">
     <a href="<?= route('home') ?>" class="logo-link">
@@ -19,7 +28,10 @@ $__u = usuario_logado();
         <ul>
             <li><a href="<?= route('home') ?>" class="<?= $menuAtivo === 'home' ? 'is-active' : '' ?>">Home</a></li>
             <li><a href="<?= route('planos') ?>" class="<?= $menuAtivo === 'planos' || $menuAtivo === 'empresas' ? 'is-active' : '' ?>">Planos</a></li>
-            <li><a href="<?= route('cadastro_admin') ?>" class="<?= $menuAtivo === 'divulgar' ? 'is-active' : '' ?>">Divulgar meu evento</a></li>
+            
+            <!-- Link dinâmico aqui -->
+            <li><a href="<?= $rotaDivulgar ?>" class="<?= $menuAtivo === 'divulgar' ? 'is-active' : '' ?>">Divulgar meu evento</a></li>
+            
             <li><a href="<?= route('sobre') ?>" class="<?= $menuAtivo === 'sobre' || $menuAtivo === 'recursos' ? 'is-active' : '' ?>">Sobre nós</a></li>
 
             <?php if ($__u): ?>

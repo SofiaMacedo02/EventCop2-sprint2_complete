@@ -3,7 +3,7 @@ require_once __DIR__ . '/../../includes/bootstrap.php';
 
 $pageTitle = 'EventCop - A Plataforma Completa para seus Eventos';
 $pageCss   = ['pages/public.css'];
-$menuAtivo = 'home';
+$menuAtivo = 'sobre';
 
 require ROOT_PATH . '/includes/layout/head.php';
 require ROOT_PATH . '/includes/layout/header.php';

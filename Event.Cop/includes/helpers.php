@@ -25,7 +25,7 @@ const ROTAS = [
     'dashboard'           => 'pages/organizer/dashboard.php',
     'relatorios'          => 'pages/organizer/relatorios.php',
     'pagamentos'          => 'pages/organizer/pagamentos.php',
-    'criar_evento'        => 'pages/organizer/criar-evento.php',
+    'criar-evento'        => 'pages/organizer/criar-evento.php',
     'certificados'        => 'pages/organizer/certificados.php',
 ];
 

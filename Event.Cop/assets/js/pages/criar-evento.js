@@ -4,7 +4,7 @@
     'use strict';
 
     const TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
-    const MAX_BYTES = 3 * 1024 * 1024;
+    const MAX_BYTES = 5 * 1024 * 1024;
 
     function formatarTamanho(bytes) {
         return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
@@ -38,7 +38,7 @@
         atualizarLocal();
 
         if (estado) {
-            estado.addEventListener('input', () => {hh
+            estado.addEventListener('input', () => {
                 estado.value = estado.value.toUpperCase().replace(/[^A-Za-z]/g, '');
             });
         }

@@ -31,7 +31,7 @@ const CE_FORMATOS = [
     'hibrido'    => 'Híbrido',
 ];
 const CE_UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
-const CE_IMG_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
+const CE_IMG_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 const CE_IMG_MIMES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
 $usuario = usuario_logado();
@@ -53,8 +53,8 @@ if (!$organizadorExiste) {
 }
 
 // Token CSRF (um por sessão, trocado após cada cadastro com sucesso).
-if (empty($_SESSION['csrf_criar_evento'])) {
-    $_SESSION['csrf_criar_evento'] = bin2hex(random_bytes(32));
+if (empty($_SESSION['csrf_criar-evento'])) {
+    $_SESSION['csrf_criar-evento'] = bin2hex(random_bytes(32));
 }
 
 $erros      = []; // lista geral (resumo no topo)
@@ -69,13 +69,14 @@ $erro = static function (string $campo, string $msg) use (&$erros, &$errosCampo)
     $errosCampo[$campo] ??= $msg;
 };
 
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     foreach ($v as $campo => $_) {
         $v[$campo] = trim((string) ($_POST[$campo] ?? $v[$campo]));
     }
     $v['estado'] = strtoupper($v['estado']);
 
-    $csrfOk = hash_equals((string) $_SESSION['csrf_criar_evento'], (string) ($_POST['csrf'] ?? ''));
+    $csrfOk = hash_equals((string) $_SESSION['csrf_criar-evento'], (string) ($_POST['csrf'] ?? ''));
     if (!$csrfOk) {
         $erro('geral', 'Não foi possível validar o formulário. Recarregue a página e tente novamente.');
     }
@@ -248,8 +249,8 @@ require ROOT_PATH . '/includes/layout/header.php';
             </div>
         <?php endif; ?>
 
-        <form method="POST" action="<?= route('criar_evento') ?>" id="formCriarEvento" class="ef-form" enctype="multipart/form-data" novalidate>
-            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf_criar_evento']) ?>">
+        <form method="POST" action="<?= route('criar-evento') ?>" id="formCriarEvento" class="ef-form" enctype="multipart/form-data" novalidate>
+            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf_criar-evento']) ?>">
 
             <!-- 1. Informações -->
             <section class="card ef-card">

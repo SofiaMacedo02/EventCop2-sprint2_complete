@@ -1,272 +1,441 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
-require_once ROOT_PATH . '/data/eventos.php';
+require_once ROOT_PATH . '/database/config.php';
 
-$categorias      = eventos_categorias();
-$todosEventos    = eventos_todos();
-$eventosDestaque = array_values(array_filter($todosEventos, fn(array $ev): bool => !empty($ev['destaque'])));
-$catSelecionada  = isset($_GET['categoria']) && array_key_exists((string) $_GET['categoria'], $categorias)
-    ? (string) $_GET['categoria']
-    : 'todos';
+const GAL_CATEGORIAS = [
+    '1' => 'Tecnologia',
+    '2' => 'Negócios',
+    '3' => 'Marketing',
+    '4' => 'Liderança',
+];
 
-// Lista única de cidades para o filtro de localização
+const GAL_TIPOS = [
+    '1' => 'Evento Público',
+    '2' => 'Evento Corporativo',
+];
+
+const GAL_FORMATOS = [
+    'presencial' => 'Presencial',
+    'online'     => 'Online',
+    'hibrido'    => 'Híbrido',
+];
+
+$eventos = [];
+$erroCarregamento = false;
+
+try {
+    $sql = 'SELECT e.id_event, e.nome_event, e.descricao, e.cidade, e.estado,
+                   e.tipo, e.categoria, e.formato, e.data_event, e.hora_event, e.imagem,
+                   o.nome_orga
+            FROM eventos e
+            INNER JOIN organizadores o ON o.id_orga = e.id_orga
+            ORDER BY e.data_event DESC, e.hora_event ASC, e.id_event DESC';
+    $stmt = $pdo->query($sql);
+    $eventos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Erro ao carregar eventos da galeria: ' . $e->getMessage());
+    $erroCarregamento = true;
+}
+
+// Evento em destaque no topo (prioriza evento com imagem de capa; senão pega o mais recente)
+$destaque = null;
+if ($eventos) {
+    foreach ($eventos as $ev) {
+        if (!empty($ev['imagem'])) {
+            $destaque = $ev;
+            break;
+        }
+    }
+    $destaque ??= $eventos[0];
+}
+
+// Coleta cidades distintas reais para o select de localização
 $cidadesDisponiveis = [];
-foreach ($todosEventos as $ev) {
-    $cidadesDisponiveis[$ev['cidade']] = evento_local($ev);
+foreach ($eventos as $ev) {
+    $cid = trim((string) ($ev['cidade'] ?? ''));
+    if ($cid !== '' && !in_array($cid, $cidadesDisponiveis, true)) {
+        $cidadesDisponiveis[] = $cid;
+    }
+}
+sort($cidadesDisponiveis, SORT_LOCALE_STRING);
+
+// Agrupa eventos por categoria real para as trilhas de descoberta
+$eventosPorCategoria = [];
+foreach (GAL_CATEGORIAS as $cod => $rotulo) {
+    $lista = array_values(array_filter(
+        $eventos,
+        static fn(array $ev): bool => (string) ($ev['categoria'] ?? '') === (string) $cod
+    ));
+    if ($lista) {
+        $eventosPorCategoria[$cod] = [
+            'rotulo'  => $rotulo,
+            'eventos' => $lista,
+        ];
+    }
 }
 
-/** Retorna classe e rótulo do badge de status do card. */
-function badge_status_galeria(string $status): array
-{
-    return match ($status) {
-        'em-andamento'    => ['classe' => 'badge-ok badge-dot', 'rotulo' => 'Em andamento'],
-        'em-breve'        => ['classe' => 'badge-warn',         'rotulo' => 'Em breve'],
-        'vagas-limitadas' => ['classe' => 'badge-bad',          'rotulo' => 'Vagas limitadas'],
-        'finalizado'      => ['classe' => 'badge-info',         'rotulo' => 'Finalizado'],
-        default           => ['classe' => 'badge-cream',        'rotulo' => ucfirst($status)],
-    };
-}
+$renderCard = static function (array $ev): void {
+    $id        = (int) $ev['id_event'];
+    $catCod    = (string) ($ev['categoria'] ?? '');
+    $catNome   = GAL_CATEGORIAS[$catCod] ?? 'Evento';
+    $fmtCod    = (string) ($ev['formato'] ?? 'presencial');
+    $fmtNome   = GAL_FORMATOS[$fmtCod] ?? ucfirst($fmtCod);
+    $tipoCod   = (string) ($ev['tipo'] ?? '');
+    $tipoNome  = GAL_TIPOS[$tipoCod] ?? '';
+    $horaF     = substr((string) $ev['hora_event'], 0, 5);
+    $dataTxt   = data_extenso((string) $ev['data_event']) . ' às ' . $horaF;
+    $localTxt  = $fmtCod === 'online'
+        ? 'Transmissão Online'
+        : trim(($ev['cidade'] ?? '') . (!empty($ev['estado']) ? ' - ' . $ev['estado'] : ''));
+    $localTxt  = $localTxt !== '' ? $localTxt : 'Local a definir';
+    $imgUrl    = !empty($ev['imagem']) ? asset($ev['imagem']) : '';
+    $detalhes  = route('evento', ['id' => $id]);
+    $buscaAttr = mb_strtolower(
+        $ev['nome_event'] . ' ' . ($ev['descricao'] ?? '') . ' ' . $localTxt . ' ' . ($ev['nome_orga'] ?? ''),
+        'UTF-8'
+    );
+    ?>
+    <article class="stream-card"
+             data-ev-card
+             data-ev-id="<?= $id ?>"
+             data-ev-search="<?= e($buscaAttr) ?>"
+             data-ev-categoria="<?= e($catCod) ?>"
+             data-ev-formato="<?= e($fmtCod) ?>"
+             data-ev-tipo="<?= e($tipoCod) ?>"
+             data-ev-cidade="<?= e((string) ($ev['cidade'] ?? '')) ?>">
 
-/** Rótulo de formato do evento. */
-function rotulo_formato(string $formato): string
-{
-    return match ($formato) {
-        'online'  => 'Online',
-        'hibrido' => 'Híbrido',
-        default   => 'Presencial',
-    };
-}
+        <div class="stream-card-media">
+            <a href="<?= e($detalhes) ?>" class="stream-card-cover-link" tabindex="-1" aria-hidden="true">
+                <?php if ($imgUrl !== ''): ?>
+                    <img src="<?= e($imgUrl) ?>" alt="Capa do evento <?= e($ev['nome_event']) ?>" loading="lazy">
+                <?php else: ?>
+                    <div class="stream-card-fallback">
+                        <span class="stream-card-monogram">
+                            <?= e(mb_strtoupper(mb_substr($ev['nome_event'], 0, 2, 'UTF-8'), 'UTF-8')) ?>
+                        </span>
+                        <span class="stream-card-fallback-tag"><?= e($catNome) ?></span>
+                    </div>
+                <?php endif; ?>
+                <div class="stream-card-scrim"></div>
+            </a>
 
-$pageTitle = 'Galeria de Eventos | EventCop';
-$pageCss   = ['pages/galeria.css'];
+            <span class="stream-pill-cat">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>
+                </svg>
+                <?= e($catNome) ?>
+            </span>
+
+            <button type="button"
+                    class="stream-fav-btn"
+                    data-fav-toggle="<?= $id ?>"
+                    aria-pressed="false"
+                    aria-label="Salvar <?= e($ev['nome_event']) ?> nos favoritos"
+                    title="Salvar nos favoritos">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/>
+                </svg>
+            </button>
+
+            <span class="stream-pill-fmt fmt-<?= e($fmtCod) ?>"><?= e($fmtNome) ?></span>
+        </div>
+
+        <div class="stream-card-body">
+            <h3 class="stream-card-title">
+                <a href="<?= e($detalhes) ?>"><?= e($ev['nome_event']) ?></a>
+            </h3>
+
+            <?php if (!empty($ev['descricao'])): ?>
+                <p class="stream-card-desc">
+                    <?= e(mb_strimwidth((string) $ev['descricao'], 0, 96, '...', 'UTF-8')) ?>
+                </p>
+            <?php endif; ?>
+
+            <ul class="stream-card-meta">
+                <li>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+                    </svg>
+                    <span><?= e($dataTxt) ?></span>
+                </li>
+                <li>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+                    </svg>
+                    <span><?= e($localTxt) ?></span>
+                </li>
+            </ul>
+
+            <div class="stream-card-footer">
+                <span class="stream-card-orga" title="Organizador"><?= e($ev['nome_orga']) ?></span>
+                <a href="<?= e($detalhes) ?>" class="stream-card-link">
+                    Explorar
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </article>
+    <?php
+};
+
+$pageTitle = 'Explorar Eventos | EventCop';
+$pageCss = ['pages/galeria.css'];
 $pageJs    = ['pages/galeria.js'];
-$menuAtivo = 'home';
+$menuAtivo = 'galeria';
 
 require ROOT_PATH . '/includes/layout/head.php';
 require ROOT_PATH . '/includes/layout/header.php';
 ?>
+
 <main class="galeria-main">
 
-    <!-- HERO DA GALERIA -->
-    <section class="galeria-hero" data-reveal>
-        <div class="galeria-hero-inner">
-            <div class="galeria-hero-texto">
-                <h1>Encontre o próximo<br>evento para você</h1>
-                <p>Explore Workshops, palestras e experiências<br>corporativos em diferentes áreas</p>
+    <!-- Hero Imersivo de Destaque -->
+    <section class="stream-hero" aria-label="Evento em destaque">
+        <?php if ($destaque && !empty($destaque['imagem'])): ?>
+            <div class="stream-hero-bg" style="background-image: url('<?= e(asset($destaque['imagem'])) ?>');" aria-hidden="true"></div>
+        <?php endif; ?>
+        <div class="stream-hero-overlay" aria-hidden="true"></div>
 
-                <div class="galeria-search-box">
-                    <svg class="galeria-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <circle cx="11" cy="11" r="7"></circle>
-                        <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
-                    </svg>
-                    <input
-                        type="search"
-                        id="galeria-busca"
-                        class="galeria-search-input"
-                        placeholder="Buscar evento"
-                        aria-label="Buscar evento">
-                </div>
-            </div>
+        <div class="stream-hero-inner">
+            <?php if ($destaque): ?>
+                <?php
+                $destCat  = GAL_CATEGORIAS[(string) ($destaque['categoria'] ?? '')] ?? 'Destaque';
+                $destFmt  = GAL_FORMATOS[(string) ($destaque['formato'] ?? '')] ?? '';
+                $destHora = substr((string) $destaque['hora_event'], 0, 5);
+                $destLoc  = $destaque['formato'] === 'online'
+                    ? 'Online'
+                    : trim(($destaque['cidade'] ?? '') . (!empty($destaque['estado']) ? ' - ' . $destaque['estado'] : ''));
+                ?>
+                <div class="stream-hero-content">
+                    <div class="stream-hero-tags">
+                        <span class="stream-hero-kicker">Em destaque na EventCop</span>
+                        <span class="stream-hero-tag"><?= e($destCat) ?></span>
+                        <?php if ($destFmt !== ''): ?>
+                            <span class="stream-hero-tag"><?= e($destFmt) ?></span>
+                        <?php endif; ?>
+                    </div>
 
-            <div class="galeria-hero-arte" data-reveal="right" data-delay="100">
-                <div class="galeria-kit-composicao">
-                    <img
-                        src="<?= asset('img/imagem notebook.png') ?>"
-                        alt="Kit Corporativo EventCop"
-                        class="galeria-kit-img">
+                    <h1 class="stream-hero-title"><?= e($destaque['nome_event']) ?></h1>
+
+                    <div class="stream-hero-info">
+                        <span>
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+                            </svg>
+                            <?= e(data_extenso((string) $destaque['data_event'])) ?> às <?= e($destHora) ?>
+                        </span>
+                        <?php if ($destLoc !== ''): ?>
+                            <span>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+                                </svg>
+                                <?= e($destLoc) ?>
+                            </span>
+                        <?php endif; ?>
+                        <span>Organizado por <strong><?= e($destaque['nome_orga']) ?></strong></span>
+                    </div>
+
+                    <?php if (!empty($destaque['descricao'])): ?>
+                        <p class="stream-hero-desc">
+                            <?= e(mb_strimwidth((string) $destaque['descricao'], 0, 190, '...', 'UTF-8')) ?>
+                        </p>
+                    <?php endif; ?>
+
+                    <div class="stream-hero-actions">
+                        <a href="<?= route('evento', ['id' => (int) $destaque['id_event']]) ?>" class="stream-btn-primary">
+                            Ver detalhes do evento
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                            </svg>
+                        </a>
+                        <button type="button"
+                                class="stream-btn-secondary"
+                                data-fav-toggle="<?= (int) $destaque['id_event'] ?>"
+                                aria-pressed="false">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/>
+                            </svg>
+                            <span data-fav-label>Salvar nos favoritos</span>
+                        </button>
+                    </div>
                 </div>
-            </div>
+            <?php else: ?>
+                <div class="stream-hero-content">
+                    <span class="stream-hero-kicker">Agenda EventCop</span>
+                    <h1 class="stream-hero-title">Descubra experiências e eventos corporativos</h1>
+                    <p class="stream-hero-desc">
+                        Explore workshops, congressos e encontros conectados às principais áreas do mercado.
+                    </p>
+                </div>
+            <?php endif; ?>
         </div>
     </section>
 
-    <!-- CONTEÚDO PRINCIPAL -->
-    <div class="galeria-conteudo">
+<!-- Barra de Pesquisa e Filtros -->
+    <section class="stream-toolbar-wrap" aria-label="Pesquisa e filtros">
+        <div class="stream-container">
+            <div class="stream-filter-panel">
 
-        <!-- BARRA DE FILTROS -->
-        <section class="galeria-filtros-bar" aria-label="Filtros de eventos" data-reveal>
-            <div class="galeria-chips">
-                <a href="<?= route('galeria') ?>"
-                   class="chip <?= $catSelecionada === 'todos' ? 'is-active' : '' ?>"
-                   data-filtro-cat="todos">
-                    <span>⊞</span> Todos
-                </a>
-                <?php foreach ($categorias as $slug => $rotulo): ?>
-                    <a href="<?= route('galeria', ['categoria' => $slug]) ?>"
-                       class="chip <?= $catSelecionada === $slug ? 'is-active' : '' ?>"
-                       data-filtro-cat="<?= e($slug) ?>">
-                        <?= e($rotulo) ?>
-                    </a>
-                <?php endforeach; ?>
+                <!-- Linha 1: Busca principal + Atalho de Favoritos -->
+                <div class="stream-filter-top">
+                    <div class="stream-search">
+                        <svg class="stream-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                        </svg>
+                        <input type="search"
+                               id="galSearchInput"
+                               class="stream-search-input"
+                               placeholder="Buscar por nome do evento, tema, cidade ou organizador..."
+                               autocomplete="off">
+                        <button type="button" id="galSearchClear" class="stream-search-clear" hidden aria-label="Limpar termo de busca">
+                            Limpar
+                        </button>
+                    </div>
+
+                    <button type="button" id="galFilterFavBtn" class="stream-fav-filter" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/>
+                        </svg>
+                        <span>Meus favoritos</span>
+                        <span id="galFavCount" class="stream-fav-badge">0</span>
+                    </button>
+                </div>
+
+                <!-- Linha 2: Abas de Categoria + Selects de Refinamento -->
+                <div class="stream-filter-bottom">
+                    <nav class="stream-tabs" role="tablist" aria-label="Categorias">
+                        <button type="button" class="stream-tab is-active" data-cat-chip="">Todas</button>
+                        <?php foreach (GAL_CATEGORIAS as $cod => $rotulo): ?>
+                            <button type="button" class="stream-tab" data-cat-chip="<?= e($cod) ?>"><?= e($rotulo) ?></button>
+                        <?php endforeach; ?>
+                    </nav>
+                    <div class="stream-selects">
+                        <label class="stream-field">
+                            <span class="stream-field-label">Modalidade</span>
+                            <select id="galFilterFormato" class="stream-select" aria-label="Filtrar por modalidade">
+                                <option value="">Todas</option>
+                                <?php foreach (GAL_FORMATOS as $cod => $rotulo): ?>
+                                    <option value="<?= e($cod) ?>"><?= e($rotulo) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label class="stream-field">
+                            <span class="stream-field-label">Tipo</span>
+                            <select id="galFilterTipo" class="stream-select" aria-label="Filtrar por tipo">
+                                <option value="">Todos</option>
+                                <?php foreach (GAL_TIPOS as $cod => $rotulo): ?>
+                                    <option value="<?= e($cod) ?>"><?= e($rotulo) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <?php if ($cidadesDisponiveis): ?>
+                            <label class="stream-field">
+                                <span class="stream-field-label">Cidade</span>
+                                <select id="galFilterCidade" class="stream-select" aria-label="Filtrar por cidade">
+                                    <option value="">Todas</option>
+                                    <?php foreach ($cidadesDisponiveis as $cid): ?>
+                                        <option value="<?= e($cid) ?>"><?= e($cid) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </label>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <!-- Linha 3: Resumo de Resultados + Filtros Ativos + Limpar -->
+                <div class="stream-filter-footer">
+                    <div class="stream-status-left">
+                        <span id="galResultSummary" class="stream-result-count">
+                            <?= count($eventos) ?> <?= count($eventos) === 1 ? 'evento disponível' : 'eventos disponíveis' ?>
+                        </span>
+                        <div id="galActiveTags" class="stream-active-tags" hidden></div>
+                    </div>
+                    <button type="button" id="galResetAll" class="stream-reset-btn" hidden>Limpar todos os filtros</button>
+                </div>
+
             </div>
+        </div>
+    </section>
+    <!-- Conteúdo Principal -->
+    <div class="stream-container stream-content">
 
-            <div class="galeria-selects">
-                <select id="filtro-data" class="galeria-filter-select" aria-label="Filtrar por mês">
-                    <option value="">📅 Data</option>
-                    <option value="2026-08">Agosto 2026</option>
-                    <option value="2026-09">Setembro 2026</option>
-                    <option value="2026-10">Outubro 2026</option>
-                    <option value="2026-11">Novembro 2026</option>
-                </select>
+        <?php if ($erroCarregamento): ?>
+            <div class="stream-empty-state">
+                <h2>Não foi possível carregar os eventos</h2>
+                <p>Verifique a conexão com o banco de dados e recarregue a página.</p>
+            </div>
+        <?php elseif (!$eventos): ?>
+            <div class="stream-empty-state">
+                <h2>Nenhum evento publicado ainda</h2>
+                <p>Assim que novos eventos forem cadastrados pelos organizadores, eles aparecerão aqui.</p>
+            </div>
+        <?php else: ?>
 
-                <select id="filtro-local" class="galeria-filter-select" aria-label="Filtrar por localização">
-                    <option value="">📍 Localização</option>
-                    <?php foreach ($cidadesDisponiveis as $cidadeKey => $localLabel): ?>
-                        <option value="<?= e($cidadeKey) ?>"><?= e($localLabel) ?></option>
+            <!-- Seção: Meus Favoritos (visível quando houver favoritos salvos) -->
+            <section class="stream-section" id="secFavoritos" hidden aria-label="Seus eventos favoritos">
+                <div class="stream-section-head">
+                    <div>
+                        <h2 class="stream-section-title">Seus favoritos</h2>
+                        <p class="stream-section-sub">Eventos que você salvou para acompanhar de perto</p>
+                    </div>
+                </div>
+                <div class="stream-grid" id="gridFavoritos"></div>
+            </section>
+
+            <!-- Seção: Catálogo Completo / Resultados Filtrados -->
+            <section class="stream-section" id="secTodos" aria-label="Catálogo de eventos">
+                <div class="stream-section-head">
+                    <div>
+                        <h2 class="stream-section-title" id="secTodosTitulo">Todos os eventos</h2>
+                        <p class="stream-section-sub" id="secTodosSub">Explore toda a programação publicada na plataforma</p>
+                    </div>
+                </div>
+
+                <div class="stream-grid" id="gridTodos">
+                    <?php foreach ($eventos as $ev): ?>
+                        <?php $renderCard($ev); ?>
                     <?php endforeach; ?>
-                </select>
-            </div>
-        </section>
+                </div>
 
-        <!-- SEÇÃO: EVENTOS EM DESTAQUE -->
-        <section class="galeria-destaques-wrap" aria-labelledby="titulo-destaques" data-reveal>
-            <div class="galeria-secao-header">
-                <h2 id="titulo-destaques" class="galeria-secao-titulo">
-                    <span class="galeria-icone-fogo">🔥</span> Eventos em destaque
-                </h2>
-                <button type="button" id="btn-ver-todos-destaque" class="galeria-ver-todos">
-                    Ver todos <span>→</span>
-                </button>
-            </div>
+                <div class="stream-empty-state" id="galEmptyFiltered" hidden>
+                    <h2>Nenhum evento encontrado para essa busca</h2>
+                    <p>Tente remover alguns filtros ou pesquisar por outro termo.</p>
+                    <button type="button" id="galEmptyReset" class="stream-btn-primary">Limpar filtros</button>
+                </div>
+            </section>
 
-            <button type="button" class="galeria-seta galeria-seta-prev" aria-label="Evento anterior" data-destaque-prev>‹</button>
-            <button type="button" class="galeria-seta galeria-seta-next" aria-label="Próximo evento" data-destaque-next>›</button>
-
-            <div class="galeria-grid" id="grid-destaques">
-                <?php foreach ($eventosDestaque as $ev):
-                    $st = badge_status_galeria($ev['status']);
-                    $catRotulo = $categorias[$ev['categoria']] ?? ucfirst($ev['categoria']);
-                ?>
-                    <article class="evento-card">
-                        <div class="evento-card-media">
-                            <img src="<?= asset($ev['imagem']) ?>" alt="<?= e($ev['titulo']) ?>">
-                            <span class="badge <?= e($st['classe']) ?> evento-status-badge"><?= e($st['rotulo']) ?></span>
-                        </div>
-                        <div class="evento-card-body">
-                            <span class="evento-cat-pill cat-<?= e($ev['categoria']) ?>"><?= e($catRotulo) ?></span>
-                            <h3 class="evento-card-titulo"><?= e($ev['titulo']) ?></h3>
-                            <div class="evento-card-meta">
-                                <div class="evento-meta-linha">
-                                    <span class="evento-meta-icone">📅</span>
-                                    <span><?= e(data_extenso($ev['data'])) ?></span>
-                                </div>
-                                <div class="evento-meta-linha">
-                                    <span class="evento-meta-icone">📍</span>
-                                    <span><?= e(evento_local($ev)) ?></span>
-                                </div>
+            <!-- Trilhas por Categoria (modo descoberta padrão) -->
+            <div id="secTrilhasCategoria">
+                <?php foreach ($eventosPorCategoria as $cod => $grupo): ?>
+                    <section class="stream-section stream-rail" aria-label="Categoria <?= e($grupo['rotulo']) ?>">
+                        <div class="stream-section-head">
+                            <div>
+                                <h2 class="stream-section-title"><?= e($grupo['rotulo']) ?></h2>
+                                <p class="stream-section-sub">
+                                    <?= count($grupo['eventos']) ?> <?= count($grupo['eventos']) === 1 ? 'evento nesta categoria' : 'eventos nesta categoria' ?>
+                                </p>
                             </div>
-                            <div class="evento-card-footer">
-                                <span class="evento-formato-pill formato-<?= e($ev['formato']) ?>">
-                                    👤 <?= e(rotulo_formato($ev['formato'])) ?>
-                                </span>
-                                <a href="<?= route('evento', ['id' => $ev['id']]) ?>" class="btn-ver-evento">
-                                    Ver evento <span>→</span>
-                                </a>
-                            </div>
+                            <button type="button" class="stream-rail-more" data-select-cat="<?= e((string) $cod) ?>">
+                                Filtrar categoria
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                                </svg>
+                            </button>
                         </div>
-                    </article>
+
+                        <div class="stream-rail-track">
+                            <?php foreach ($grupo['eventos'] as $ev): ?>
+                                <?php $renderCard($ev); ?>
+                            <?php endforeach; ?>
+                        </div>
+                    </section>
                 <?php endforeach; ?>
             </div>
-        </section>
 
-        <!-- SEÇÃO: TODOS OS EVENTOS -->
-        <section id="secao-todos-eventos" aria-labelledby="titulo-todos-eventos" data-reveal>
-            <div class="galeria-secao-header">
-                <h2 id="titulo-todos-eventos" class="galeria-secao-titulo">Todos os eventos</h2>
-
-                <div class="galeria-controles-direita">
-                    <select id="filtro-ordem" class="galeria-filter-select" aria-label="Ordenar eventos">
-                        <option value="recentes">Mais recentes</option>
-                        <option value="preco-menor">Menor preço</option>
-                        <option value="preco-maior">Maior preço</option>
-                        <option value="titulo">Ordem A-Z</option>
-                    </select>
-                    <button type="button" class="galeria-view-btn is-active" data-view-mode="grid" aria-label="Visualização em grade">⊞</button>
-                    <button type="button" class="galeria-view-btn" data-view-mode="list" aria-label="Visualização em lista">☰</button>
-                </div>
-            </div>
-
-            <div class="galeria-grid" id="grid-todos-eventos">
-                <?php foreach ($todosEventos as $ev):
-                    $st = badge_status_galeria($ev['status']);
-                    $catRotulo = $categorias[$ev['categoria']] ?? ucfirst($ev['categoria']);
-                ?>
-                    <article
-                        class="evento-card"
-                        data-categoria="<?= e($ev['categoria']) ?>"
-                        data-cidade="<?= e($ev['cidade']) ?>"
-                        data-formato="<?= e($ev['formato']) ?>"
-                        data-data="<?= e($ev['data']) ?>"
-                        data-preco="<?= e((string) $ev['preco']) ?>"
-                        data-titulo="<?= e($ev['titulo']) ?>">
-                        <div class="evento-card-media">
-                            <img src="<?= asset($ev['imagem']) ?>" alt="<?= e($ev['titulo']) ?>">
-                            <span class="badge <?= e($st['classe']) ?> evento-status-badge"><?= e($st['rotulo']) ?></span>
-                        </div>
-                        <div class="evento-card-body">
-                            <span class="evento-cat-pill cat-<?= e($ev['categoria']) ?>"><?= e($catRotulo) ?></span>
-                            <h3 class="evento-card-titulo"><?= e($ev['titulo']) ?></h3>
-                            <div class="evento-card-meta">
-                                <div class="evento-meta-linha">
-                                    <span class="evento-meta-icone">📅</span>
-                                    <span><?= e(data_extenso($ev['data'])) ?></span>
-                                </div>
-                                <div class="evento-meta-linha">
-                                    <span class="evento-meta-icone">📍</span>
-                                    <span><?= e(evento_local($ev)) ?></span>
-                                </div>
-                            </div>
-                            <div class="evento-card-footer">
-                                <span class="evento-formato-pill formato-<?= e($ev['formato']) ?>">
-                                    👤 <?= e(rotulo_formato($ev['formato'])) ?>
-                                </span>
-                                <a href="<?= route('evento', ['id' => $ev['id']]) ?>" class="btn-ver-evento">
-                                    Ver evento <span>→</span>
-                                </a>
-                            </div>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
-
-                <div id="galeria-vazio" class="galeria-vazio" hidden>
-                    <h3>Nenhum evento encontrado</h3>
-                    <p>Tente ajustar os filtros de categoria, data ou palavra-chave.</p>
-                    <button type="button" id="btn-limpar-filtros" class="btn btn-solid">Limpar filtros</button>
-                </div>
-            </div>
-
-            <!-- PAGINAÇÃO -->
-            <nav class="pagination" aria-label="Paginação de eventos">
-                <a href="<?= route('galeria') ?>" class="is-active" aria-current="page">1</a>
-                <a href="<?= route('galeria') ?>" data-toast="Página 2 da galeria">2</a>
-                <a href="<?= route('galeria') ?>" data-toast="Página 3 da galeria">3</a>
-                <span>…</span>
-                <a href="<?= route('galeria') ?>" data-toast="Página 8 da galeria">8</a>
-                <a href="<?= route('galeria') ?>" aria-label="Próxima página" data-toast="Próxima página">›</a>
-            </nav>
-        </section>
-
-        <!-- NEWSLETTER CTA -->
-        <section class="galeria-newsletter" aria-label="Cadastro na newsletter" data-reveal>
-            <div class="galeria-news-esq">
-                <div class="galeria-news-icone">✉️</div>
-                <div>
-                    <h3>Receba novidades sobre eventos</h3>
-                    <p>Cadastre-se e seja o primeiro a saber sobre lançamentos e oportunidades para impulsionar sua carreira e seu negócio.</p>
-                </div>
-            </div>
-
-            <form id="form-newsletter" class="galeria-news-form">
-                <input
-                    type="email"
-                    class="galeria-news-input"
-                    placeholder="Seu melhor e-mail"
-                    required
-                    aria-label="Seu melhor e-mail">
-                <button type="submit" class="galeria-news-btn">Cadastrar</button>
-            </form>
-        </section>
-
+        <?php endif; ?>
     </div>
-
 </main>
+
 <?php require ROOT_PATH . '/includes/layout/footer.php'; ?>
+<script src="<?= asset('js/pages/galeria.js') ?>"></script>
